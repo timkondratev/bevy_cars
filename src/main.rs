@@ -1,6 +1,5 @@
 use bevy::prelude::*;
 
-
 fn main() {
     App::new()
         .add_plugins(DefaultPlugins)
@@ -19,7 +18,6 @@ fn main() {
         .run();
 }
 
-
 // RESOURCES
 
 #[derive(Resource)]
@@ -35,9 +33,9 @@ pub struct GameConfig {
     pub vehicle_turn_rate: f32,
 
     // Gun
-    pub fire_rate: f32,       // bullets per second
-    pub bullet_speed: f32,    // units per second
-    pub bullet_range: f32,    // max travel distance
+    pub fire_rate: f32,    // bullets per second
+    pub bullet_speed: f32, // units per second
+    pub bullet_range: f32, // max travel distance
 
     // World
     pub world_size: Vec2,
@@ -47,18 +45,16 @@ impl Default for GameConfig {
     fn default() -> Self {
         Self {
             vehicle_max_speed: 400.0,
-            vehicle_turn_rate: 5.0,
+            vehicle_turn_rate: 5.0, // radians per second
 
-            fire_rate: 4.0,             // 4 shots per second
+            fire_rate: 4.0, // 4 shots per second
             bullet_speed: 900.0,
             bullet_range: 600.0,
 
-            // World is 1200 × 640
             world_size: Vec2::new(1200.0, 640.0),
         }
     }
 }
-
 
 // COMPONENTS
 
@@ -100,13 +96,15 @@ pub struct BulletData {
 
 impl BulletData {
     pub fn new(range: f32) -> Self {
-        Self { distance_left: range }
+        Self {
+            distance_left: range,
+        }
     }
 }
 
 #[derive(Component, Debug, Default)]
 pub struct Gun {
-    pub next_fire_time: f64,   // absolute simulation time
+    pub next_fire_time: f64,
 }
 
 #[derive(Component)]
@@ -118,19 +116,13 @@ pub struct Enemy;
 #[derive(Component)]
 pub struct Bullet;
 
-
-
-/// The origin is at the center of the screen.
-fn setup(
-    mut commands: Commands,
-    asset_server: Res<AssetServer>,
-) {
+fn setup(mut commands: Commands, asset_server: Res<AssetServer>) {
     let player_texture: Handle<Image> = asset_server.load("textures/ship_C.png");
     let bullet_texture: Handle<Image> = asset_server.load("textures/bullet.png");
-    
+
     commands.insert_resource(GameAssets {
-        player_texture: player_texture.clone(), 
-        bullet_texture: bullet_texture.clone()
+        player_texture: player_texture.clone(),
+        bullet_texture: bullet_texture.clone(),
     });
     // Camera
     commands.spawn(Camera2d);
@@ -147,15 +139,13 @@ fn setup(
     ));
 }
 
-
-/// Reads input and sets velocity. Does NOT move the player.
+// Reads input and sets velocity.
 fn player_input_system(
     conf: Res<GameConfig>,
     keyboard_input: Res<ButtonInput<KeyCode>>,
     query: Query<&mut Velocity, With<Player>>,
 ) {
-    for mut vel in query{
-
+    for mut vel in query {
         let mut rotation_factor = 0.0;
         let mut movement_factor = 0.0;
 
@@ -180,14 +170,11 @@ fn player_input_system(
     }
 }
 
-/// Applies velocity to any entity with Transform + Velocity
-fn apply_velocity_system(
-    time: Res<Time>,
-    mut query: Query<( &mut Transform, &Velocity )>,
-) {
+// Applies velocity to any entity with Transform + Velocity
+fn apply_velocity_system(time: Res<Time>, query: Query<(&mut Transform, &Velocity)>) {
     let dt = time.delta_secs();
 
-    for (mut transform, vel) in query.iter_mut() {
+    for (mut transform, vel) in query {
         // Rotation
         if vel.angular != 0.0 {
             transform.rotate_z(vel.angular * dt);
@@ -199,8 +186,7 @@ fn apply_velocity_system(
             transform.translation += dir * vel.linear * dt;
         }
 
-        // (Optional) Bound inside world only for player; skip for bullets
-        // You can add a filter if needed.
+        // TODO (Optional) add bounds
     }
 }
 
@@ -248,15 +234,14 @@ fn fire_gun(
     }
 }
 
-
 fn bullet_behavior_system(
     time: Res<Time>,
     mut commands: Commands,
-    mut query: Query<(Entity, &Velocity, &mut BulletData)>,
+    query: Query<(Entity, &Velocity, &mut BulletData)>,
 ) {
     let dt = time.delta_secs();
 
-    for (entity, vel, mut bullet) in query.iter_mut() {
+    for (entity, vel, mut bullet) in query {
         let distance = vel.linear.abs() * dt;
         bullet.distance_left -= distance;
 
