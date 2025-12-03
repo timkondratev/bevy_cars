@@ -11,6 +11,7 @@ fn main() {
             FixedUpdate,
             (
                 player_movement_system,
+                fire_gun,
             ),
         )
         .run();
@@ -90,6 +91,20 @@ pub struct BulletData {
     pub distance_left: f32,
 }
 
+#[derive(Component)]
+pub struct CooldownFire {
+    pub timer: Timer,
+}
+
+impl CooldownFire {
+    pub fn new(rate_per_sec: f32) -> Self {
+        let mut t = Timer::from_seconds(1.0 / rate_per_sec, TimerMode::Repeating);
+        // make it shootable immediately
+        t.set_elapsed(t.duration());
+        Self { timer: t }
+    }
+}
+
 impl BulletData {
     pub fn new(range: f32) -> Self {
         Self { distance_left: range }
@@ -108,7 +123,11 @@ pub struct Bullet;
 
 
 /// The origin is at the center of the screen.
-fn setup(mut commands: Commands, asset_server: Res<AssetServer>) {
+fn setup(
+    mut commands: Commands, 
+    config: Res<GameConfig>,
+    asset_server: Res<AssetServer>
+) {
     let ship_handle = asset_server.load("textures/ship_C.png");
 
     commands.spawn(Camera2d);
@@ -117,6 +136,10 @@ fn setup(mut commands: Commands, asset_server: Res<AssetServer>) {
     commands.spawn((
         Sprite::from_image(ship_handle),
         Player,
+        Collider::new(50.0),
+        Health::new(),
+        CooldownFire::new(config.fire_rate),
+
     ));
 
 }
@@ -166,6 +189,33 @@ fn player_movement_system(
     // Bound the ship within the invisible level bounds
     let extents = Vec3::from((conf.world_size / 2.0, 0.0));
     transform.translation = transform.translation.min(extents).max(-extents);
-    
+
     info!("Translation: {}", translation_delta);
+}
+
+fn fire_gun(
+    mut commands: Commands,
+    time: Res<Time>,
+    conf: Res<GameConfig>,
+    keyboard: Res<ButtonInput<KeyCode>>,
+    query: Query<(&Transform, &mut CooldownFire), With<Player>>,
+){
+    for (transform, mut cooldown) in query {
+        
+        cooldown.timer.tick(time.delta());
+
+        if keyboard.just_pressed(KeyCode::KeyX) {
+            if cooldown.timer.is_finished() {
+                commands.spawn((
+                    Bullet,
+                    BulletData::new(conf.bullet_range),
+                    Collider::new(4.0),
+                    Transform::from_translation(
+                        transform.translation + transform.forward() * 20.0 // spawn in front
+                    ),
+                ));
+                cooldown.timer.reset();
+            }
+        }
+    }
 }
