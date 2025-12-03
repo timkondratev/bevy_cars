@@ -23,6 +23,12 @@ fn main() {
 // RESOURCES
 
 #[derive(Resource)]
+pub struct GameAssets {
+    pub player_texture: Handle<Image>,
+    pub bullet_texture: Handle<Image>,
+}
+
+#[derive(Resource)]
 pub struct GameConfig {
     // Cars
     pub vehicle_max_speed: f32,
@@ -119,14 +125,19 @@ fn setup(
     mut commands: Commands,
     asset_server: Res<AssetServer>,
 ) {
-    let ship_handle = asset_server.load("textures/ship_C.png");
-
+    let player_texture: Handle<Image> = asset_server.load("textures/ship_C.png");
+    let bullet_texture: Handle<Image> = asset_server.load("textures/bullet.png");
+    
+    commands.insert_resource(GameAssets {
+        player_texture: player_texture.clone(), 
+        bullet_texture: bullet_texture.clone()
+    });
     // Camera
     commands.spawn(Camera2d);
 
     // Player
     commands.spawn((
-        Sprite::from_image(ship_handle),
+        Sprite::from_image(player_texture.clone()),
         Player,
         Collider::new(50.0),
         Velocity::default(),
@@ -199,7 +210,7 @@ fn fire_gun(
     conf: Res<GameConfig>,
     keyboard: Res<ButtonInput<KeyCode>>,
     mut q: Query<(&Transform, &mut Gun), With<Player>>,
-    asset_server: Res<AssetServer>,
+    game_assets: Res<GameAssets>,
 ) {
     let (transform, mut gun) = match q.single_mut() {
         Ok(v) => v,
@@ -220,7 +231,7 @@ fn fire_gun(
         gun.next_fire_time = now + fire_delay;
 
         // spawn bullet
-        let tex = asset_server.load("textures/bullet.png");
+        let tex = game_assets.bullet_texture.clone();
         let spawn_pos = transform.translation + (transform.rotation * Vec3::Y) * 30.0;
 
         commands.spawn((
